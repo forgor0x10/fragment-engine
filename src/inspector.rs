@@ -4,7 +4,7 @@ use std::f32::consts::PI;
 use egui_macroquad::egui;
 
 use crate::components::{
-    Color3, Line2D, Rect2D, Scene, Script, ScriptState, Transform2D, Transform2DSync, Vec2, Visual,
+    Color3, Line2D, Rect2D, Scene, Script, ScriptState, Transform2D, TransformSync2D, Vec2, Visual,
 };
 
 pub(crate) trait Inspectable {
@@ -170,7 +170,7 @@ impl Inspectable for Line2D {
     }
 }
 
-impl Inspectable for Transform2DSync {
+impl Inspectable for TransformSync2D {
     fn inspect(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.label("Sync With");
@@ -255,7 +255,7 @@ impl Scene {
             ui,
             &mut self.transform_sync,
             "TransformSync2D",
-            || Transform2DSync {
+            || TransformSync2D {
                 sync_with: 0,
                 position_offset: Vec2 { x: 0.0, y: 0.0 },
                 rotation_offset: 0.0,

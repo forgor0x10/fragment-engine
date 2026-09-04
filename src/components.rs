@@ -56,7 +56,7 @@ pub(crate) struct Line2D {
 }
 
 #[derive(Clone, Serialize, Deserialize)]
-pub(crate) struct Transform2DSync {
+pub(crate) struct TransformSync2D {
     pub(crate) sync_with: u32,
     pub(crate) position_offset: Vec2,
     pub(crate) rotation_offset: f32,
@@ -71,7 +71,7 @@ pub(crate) struct Scene {
     pub(crate) visual: HashMap<u32, Visual>,
     pub(crate) rect: HashMap<u32, Rect2D>,
     pub(crate) line: HashMap<u32, Line2D>,
-    pub(crate) transform_sync: HashMap<u32, Transform2DSync>,
+    pub(crate) transform_sync: HashMap<u32, TransformSync2D>,
 }
 
 impl Scene {
@@ -107,7 +107,7 @@ impl Scene {
             names.push("Line2D");
         }
         if self.transform_sync.contains_key(&entity) {
-            names.push("Transform2DSync")
+            names.push("TransformSync2D")
         }
 
         if names.is_empty() {
