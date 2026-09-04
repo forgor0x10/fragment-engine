@@ -215,141 +215,76 @@ impl Inspectable for Transform2DSync {
 
 impl World {
     pub(crate) fn inspect(&mut self, entity: u32, ui: &mut egui::Ui) {
-        let mut has_script = self.script.contains_key(&entity);
-        if ui.checkbox(&mut has_script, "Script").changed() {
-            if has_script {
-                self.script.insert(
-                    entity,
-                    Script {
-                        source: String::from("// Rhai source code goes here"),
-                        state: ScriptState::Enabled,
-                        allow_in_editor: true,
-                    },
-                );
-            } else {
-                self.script.remove(&entity);
+        inspect_component(entity, ui, &mut self.script, "Script", || Script {
+            source: String::from("// Rhai source code goes here"),
+            state: ScriptState::Enabled,
+            allow_in_editor: true,
+        });
+
+        inspect_component(entity, ui, &mut self.transform, "Transform2D", || {
+            Transform2D {
+                position: Vec2 { x: 0.0, y: 0.0 },
+                rotation: 0.0,
             }
-        }
+        });
 
-        if let Some(script) = self.script.get_mut(&entity) {
-            egui::CollapsingHeader::new("Script")
-                .default_open(true)
-                .show(ui, |ui| script.inspect(ui));
-        }
+        inspect_component(entity, ui, &mut self.visual, "Visual", || Visual {
+            color: Color3 {
+                r: 255,
+                g: 255,
+                b: 255,
+            },
+        });
 
-        let mut has_transform = self.transform.contains_key(&entity);
-        if ui.checkbox(&mut has_transform, "Transform2D").changed() {
-            if has_transform {
-                self.transform.insert(
-                    entity,
-                    Transform2D {
-                        position: Vec2 { x: 0.0, y: 0.0 },
-                        rotation: 0.0,
-                    },
-                );
-            } else {
-                self.transform.remove(&entity);
-            }
-        }
+        inspect_component(entity, ui, &mut self.rect, "Rect2D", || Rect2D {
+            size: Vec2 { x: 64.0, y: 64.0 },
+        });
 
-        if let Some(transform) = self.transform.get_mut(&entity) {
-            egui::CollapsingHeader::new("Transform2D")
-                .default_open(true)
-                .show(ui, |ui| transform.inspect(ui));
-        }
+        inspect_component(entity, ui, &mut self.line, "Line2D", || Line2D {
+            points: Vec::new(),
+            draw_lines: true,
+            line_width: 1.0,
+            line_closed: false,
+            draw_points: true,
+            point_radius: 2.0,
+        });
 
-        let mut has_visual = self.visual.contains_key(&entity);
-        if ui.checkbox(&mut has_visual, "Visual").changed() {
-            if has_visual {
-                self.visual.insert(
-                    entity,
-                    Visual {
-                        color: Color3 {
-                            r: 255,
-                            g: 255,
-                            b: 255,
-                        },
-                    },
-                );
-            } else {
-                self.visual.remove(&entity);
-            }
-        }
+        inspect_component(
+            entity,
+            ui,
+            &mut self.transform_sync,
+            "TransformSync2D",
+            || Transform2DSync {
+                sync_with: 0,
+                position_offset: Vec2 { x: 0.0, y: 0.0 },
+                rotation_offset: 0.0,
+            },
+        );
+    }
+}
 
-        if let Some(visual) = self.visual.get_mut(&entity) {
-            egui::CollapsingHeader::new("Visual")
-                .default_open(true)
-                .show(ui, |ui| visual.inspect(ui));
-        }
+fn inspect_component<T>(
+    entity: u32,
+    ui: &mut egui::Ui,
+    components: &mut HashMap<u32, T>,
+    checkbox_label: &str,
+    default: impl FnOnce() -> T,
+) where
+    T: Inspectable,
+{
+    let mut enabled = components.contains_key(&entity);
 
-        let mut has_rect = self.rect.contains_key(&entity);
-        if ui.checkbox(&mut has_rect, "Rect2D").changed() {
-            if has_rect {
-                self.rect.insert(
-                    entity,
-                    Rect2D {
-                        size: Vec2 { x: 64.0, y: 64.0 },
-                    },
-                );
-            } else {
-                self.rect.remove(&entity);
-            }
+    if ui.checkbox(&mut enabled, checkbox_label).changed() {
+        if enabled {
+            components.insert(entity, default());
+        } else {
+            components.remove(&entity);
         }
+    }
 
-        if let Some(rect) = self.rect.get_mut(&entity) {
-            egui::CollapsingHeader::new("Rect2D")
-                .default_open(true)
-                .show(ui, |ui| rect.inspect(ui));
-        }
-
-        let mut has_line = self.line.contains_key(&entity);
-        if ui.checkbox(&mut has_line, "Line2D").changed() {
-            if has_line {
-                self.line.insert(
-                    entity,
-                    Line2D {
-                        points: Vec::new(),
-                        draw_lines: true,
-                        line_width: 1.0,
-                        line_closed: false,
-                        draw_points: true,
-                        point_radius: 2.0,
-                    },
-                );
-            } else {
-                self.line.remove(&entity);
-            }
-        }
-
-        if let Some(line) = self.line.get_mut(&entity) {
-            egui::CollapsingHeader::new("Line2D")
-                .default_open(true)
-                .show(ui, |ui| line.inspect(ui));
-        }
-
-        let mut has_transform_sync = self.transform_sync.contains_key(&entity);
-        if ui
-            .checkbox(&mut has_transform_sync, "TransformSync2D")
-            .changed()
-        {
-            if has_transform_sync {
-                self.transform_sync.insert(
-                    entity,
-                    Transform2DSync {
-                        sync_with: 0,
-                        position_offset: Vec2 { x: 0.0, y: 0.0 },
-                        rotation_offset: 0.0,
-                    },
-                );
-            } else {
-                self.transform_sync.remove(&entity);
-            }
-        }
-
-        if let Some(transform_sync) = self.transform_sync.get_mut(&entity) {
-            egui::CollapsingHeader::new("Transform2DSync")
-                .default_open(true)
-                .show(ui, |ui| transform_sync.inspect(ui));
-        }
+    if let Some(component) = components.get_mut(&entity) {
+        egui::CollapsingHeader::new(checkbox_label)
+            .default_open(true)
+            .show(ui, |ui| component.inspect(ui));
     }
 }
