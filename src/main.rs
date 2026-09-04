@@ -54,12 +54,15 @@ async fn main() {
             mq::Color::from_hex(0x202020)
         });
 
-        let viewport_x = ((mq::screen_width() - 800.0) / 2.0).round() as i32;
-        let viewport_y = ((mq::screen_height() - 600.0) / 2.0).round() as i32;
+        let vw_scale = (mq::screen_width() / 800.0).min(mq::screen_height() / 600.0);
+        let vw_width = (800.0 * vw_scale).round() as i32;
+        let vw_height = (600.0 * vw_scale).round() as i32;
+        let vw_x = ((mq::screen_width() - vw_width as f32) / 2.0).round() as i32;
+        let vw_y = ((mq::screen_height() - vw_height as f32) / 2.0).round() as i32;
         let mut game_camera =
             mq::Camera2D::from_display_rect(mq::Rect::new(0.0, 0.0, 800.0, 600.0));
         game_camera.zoom.y *= -1.0;
-        game_camera.viewport = Some((viewport_x, viewport_y, 800, 600));
+        game_camera.viewport = Some((vw_x, vw_y, vw_width, vw_height));
         mq::set_camera(&game_camera);
 
         mq::draw_rectangle(0.0, 0.0, 800.0, 600.0, mq::BLACK);
