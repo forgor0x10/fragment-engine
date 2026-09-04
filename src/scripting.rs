@@ -33,6 +33,7 @@ pub(crate) fn build_engine() -> Engine {
     engine.register_static_module("Input", module.into());
 
     engine.register_fn("get_time", || -> f64 { mq::get_time() });
+    engine.register_fn("get_delta_time", || -> f64 { mq::get_frame_time() as f64 });
 
     engine
         .register_type_with_name::<Vec2>("Vec2")

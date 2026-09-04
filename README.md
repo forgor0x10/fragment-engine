@@ -44,7 +44,7 @@ Entity scripts use Rhai. Scripts can access the entity's available components th
 ```rust
 Input::get_axis_h()  // Left and Right arrow keys
 Input::get_axis_v()  // Up and Down arrow keys
-get_time() // In seconds. Can change mid-frame
+get_time() /* and */ get_delta_time()
 ```
 
 There is currently no way to save scripts externally. Everything is stored in plain text (whoops)
