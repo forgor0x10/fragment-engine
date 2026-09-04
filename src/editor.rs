@@ -84,6 +84,17 @@ pub(crate) fn draw(scenes: &mut HashMap<String, Scene>, editor_ui: &mut EditorUi
                                 }
                                 ui.close_menu();
                             }
+                            ui.separator();
+                            if ui.button("Quit").clicked() {
+                                std::process::exit(0);
+                            }
+                            if ui.button("Save & Quit").clicked() {
+                                if let Err(error) = save_world(scenes, PROJECT_PATH) {
+                                    eprintln!("Could not save project: {error}");
+                                } else {
+                                    std::process::exit(0);
+                                }
+                            }
                         });
                         ui.menu_button("Tab", |ui| {
                             if ui.button("Scenes").clicked() {
