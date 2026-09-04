@@ -1,9 +1,10 @@
+use std::collections::HashMap;
 use std::f32::consts::PI;
 
 use egui_macroquad::egui;
 
 use crate::components::{
-    Color3, Line2D, Rect2D, Script, ScriptState, Transform2D, Transform2DSync, Vec2, Visual, World,
+    Color3, Line2D, Rect2D, Scene, Script, ScriptState, Transform2D, Transform2DSync, Vec2, Visual,
 };
 
 pub(crate) trait Inspectable {
@@ -213,7 +214,7 @@ impl Inspectable for Transform2DSync {
     }
 }
 
-impl World {
+impl Scene {
     pub(crate) fn inspect(&mut self, entity: u32, ui: &mut egui::Ui) {
         inspect_component(entity, ui, &mut self.script, "Script", || Script {
             source: String::from("// Rhai source code goes here"),

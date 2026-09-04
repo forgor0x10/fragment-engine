@@ -7,8 +7,8 @@ use std::collections::HashMap;
 
 use macroquad::prelude as mq;
 
-use components::World;
-use editor::{EditorUi, draw as draw_editor};
+use components::Scene;
+use editor::{EditorUi, draw as draw_editor, normalize_scenes};
 use scripting::{EntityComponents, build_engine, run_entity_script};
 
 use crate::components::ScriptState;
@@ -33,17 +33,23 @@ fn window_conf() -> mq::Conf {
 
 #[macroquad::main(window_conf)]
 async fn main() {
-    let mut world = World::new();
-    let engine = build_engine();
+    let mut scenes = HashMap::<String, Scene>::new();
+    scenes.insert("main".to_owned(), Scene::new());
+
     let mut editor_ui = EditorUi::new();
 
+    let script_engine = build_engine();
     let mut script_scopes: HashMap<u32, rhai::Scope<'static>> = HashMap::new();
 
     let playtest = is_playtest();
     if playtest {
-        match World::load("project.json") {
-            Ok(loaded_world) => world = loaded_world,
-            Err(error) => eprintln!("Could not load project: {error}"),
+        match Scene::load("project.json") {
+            Ok(loaded_scene) => {
+                scenes.insert("main".to_owned(), loaded_scene);
+            }
+            Err(error) => {
+                eprintln!("Could not load project: {error}");
+            }
         }
     }
 
@@ -67,31 +73,34 @@ async fn main() {
 
         mq::draw_rectangle(0.0, 0.0, 800.0, 600.0, mq::BLACK);
 
-        for entity in &world.entities {
-            if let Some(script) = world.script.get_mut(entity)
+        normalize_scenes(&mut scenes, &mut editor_ui);
+        let scene = scenes.get_mut(&editor_ui.selected_scene).unwrap();
+
+        for entity in &scene.entities {
+            if let Some(script) = scene.script.get_mut(entity)
                 && (playtest || script.allow_in_editor)
                 && script.state == ScriptState::Enabled
             {
                 let scope = script_scopes.entry(*entity).or_default();
 
                 run_entity_script(
-                    &engine,
+                    &script_engine,
                     &script.source,
                     &mut script.state,
                     scope,
                     EntityComponents {
-                        transform: world.transform.get_mut(entity),
-                        visual: world.visual.get_mut(entity),
-                        rect: world.rect.get_mut(entity),
-                        line: world.line.get_mut(entity),
+                        transform: scene.transform.get_mut(entity),
+                        visual: scene.visual.get_mut(entity),
+                        rect: scene.rect.get_mut(entity),
+                        line: scene.line.get_mut(entity),
                     },
                 );
             }
 
-            let world_transform_clone = world.transform.clone();
-            if let Some(transform) = world.transform.get_mut(entity)
-                && let Some(sync) = world.transform_sync.get(entity)
-                && let Some(source) = world_transform_clone.get(&sync.sync_with)
+            let scene_transform_clone = scene.transform.clone();
+            if let Some(transform) = scene.transform.get_mut(entity)
+                && let Some(sync) = scene.transform_sync.get(entity)
+                && let Some(source) = scene_transform_clone.get(&sync.sync_with)
             {
                 transform.position.x = source.position.x + sync.position_offset.x;
                 transform.position.y = source.position.y + sync.position_offset.y;
@@ -99,9 +108,9 @@ async fn main() {
             }
 
             if let (Some(entity_2d), Some(visual), Some(rect)) = (
-                world.transform.get(entity),
-                world.visual.get(entity),
-                world.rect.get(entity),
+                scene.transform.get(entity),
+                scene.visual.get(entity),
+                scene.rect.get(entity),
             ) {
                 mq::draw_rectangle_ex(
                     entity_2d.position.x,
@@ -122,7 +131,7 @@ async fn main() {
             }
 
             if let (Some(visual), Some(line_2d)) =
-                (world.visual.get(entity), world.line.get(entity))
+                (scene.visual.get(entity), scene.line.get(entity))
             {
                 let color =
                     mq::Color::from_rgba(visual.color.r, visual.color.g, visual.color.b, 255);
@@ -166,7 +175,7 @@ async fn main() {
         mq::set_default_camera();
 
         if !playtest {
-            draw_editor(&mut world, &mut editor_ui);
+            draw_editor(&mut scenes, &mut editor_ui);
             egui_macroquad::draw();
         }
 

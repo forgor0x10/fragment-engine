@@ -1,7 +1,7 @@
 use egui_macroquad::egui;
-use std::process::Command;
+use std::{collections::HashMap, process::Command};
 
-use crate::components::World;
+use crate::components::Scene;
 
 const PROJECT_PATH: &str = "project.json";
 
@@ -18,22 +18,39 @@ fn launch_playtest() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 pub(crate) struct EditorUi {
+    pub(crate) scene_list_open: bool,
     pub(crate) entity_list_open: bool,
     pub(crate) inspector_open: bool,
     pub(crate) selected_entity_id: Option<u32>,
+    pub(crate) selected_scene: String,
+    pub(crate) new_scene_name: String,
 }
 
 impl EditorUi {
     pub(crate) fn new() -> Self {
         Self {
+            scene_list_open: false,
             entity_list_open: false,
             inspector_open: false,
             selected_entity_id: None,
+            selected_scene: "main".to_owned(),
+            new_scene_name: String::new(),
         }
     }
 }
 
-pub(crate) fn draw(world: &mut World, editor_ui: &mut EditorUi) {
+pub(crate) fn normalize_scenes(scenes: &mut HashMap<String, Scene>, editor_ui: &mut EditorUi) {
+    scenes.entry("main".to_owned()).or_insert_with(Scene::new);
+
+    if !scenes.contains_key(&editor_ui.selected_scene) {
+        editor_ui.selected_scene = "main".to_owned();
+        editor_ui.selected_entity_id = None;
+    }
+}
+
+pub(crate) fn draw(scenes: &mut HashMap<String, Scene>, editor_ui: &mut EditorUi) {
+    normalize_scenes(scenes, editor_ui);
+
     egui_macroquad::ui(|egui_ctx| {
         egui_ctx.style_mut(|style| {
             style.visuals.window_shadow = egui::Shadow::NONE;
@@ -46,14 +63,21 @@ pub(crate) fn draw(world: &mut World, editor_ui: &mut EditorUi) {
                     .context_menu(|ui| {
                         ui.menu_button("Project", |ui| {
                             if ui.button("Load").clicked() {
-                                match World::load(PROJECT_PATH) {
-                                    Ok(loaded_world) => *world = loaded_world,
+                                match Scene::load(PROJECT_PATH) {
+                                    Ok(loaded_scene) => {
+                                        scenes.insert(
+                                            editor_ui.selected_scene.to_owned(),
+                                            loaded_scene,
+                                        );
+                                    }
                                     Err(error) => eprintln!("Could not load project: {error}"),
                                 }
                                 ui.close_menu();
                             }
                             if ui.button("Save").clicked() {
-                                if let Err(error) = world.save(PROJECT_PATH) {
+                                if let Some(scene) = scenes.get(&editor_ui.selected_scene)
+                                    && let Err(error) = scene.save(PROJECT_PATH)
+                                {
                                     eprintln!("Could not save project: {error}");
                                 }
                                 ui.close_menu();
@@ -66,12 +90,17 @@ pub(crate) fn draw(world: &mut World, editor_ui: &mut EditorUi) {
                             }
                         });
                         ui.menu_button("Tab", |ui| {
+                            if ui.button("Scenes").clicked() {
+                                editor_ui.scene_list_open = true;
+                                ui.close_menu();
+                            }
                             if ui.button("Entities").clicked() {
                                 editor_ui.entity_list_open = true;
                                 ui.close_menu();
                             }
                             ui.separator();
                             if ui.button("Close All").clicked() {
+                                editor_ui.scene_list_open = false;
                                 editor_ui.entity_list_open = false;
                                 editor_ui.inspector_open = false;
                                 ui.close_menu();
@@ -80,38 +109,79 @@ pub(crate) fn draw(world: &mut World, editor_ui: &mut EditorUi) {
                     });
             });
 
+        let mut to_remove = Option::<String>::None;
+
+        egui::Window::new("Scenes")
+            .open(&mut editor_ui.scene_list_open)
+            .show(egui_ctx, |ui| {
+                if scenes.is_empty() {
+                    ui.label("No scenes");
+                } else {
+                    for (i, (scene_name, _)) in scenes.iter().enumerate() {
+                        ui.horizontal(|ui| {
+                            ui.label(format!("{}.", i + 1));
+                            if ui.button(scene_name).clicked() {
+                                editor_ui.selected_scene = scene_name.to_owned();
+                            }
+                            if ui.button("-").clicked() {
+                                to_remove = Some(scene_name.to_owned());
+                            }
+                        });
+                    }
+                }
+
+                ui.horizontal(|ui| {
+                    ui.text_edit_singleline(&mut editor_ui.new_scene_name);
+                    if ui.button("+").clicked() {
+                        let new_scene_name = editor_ui.new_scene_name.to_owned();
+                        scenes.insert(new_scene_name.to_owned(), Scene::new());
+                        editor_ui.selected_scene = new_scene_name.to_owned();
+                        editor_ui.new_scene_name.clear();
+                        ui.close_menu();
+                    }
+                });
+            });
+
+        if let Some(scene_name) = to_remove {
+            scenes.remove(&scene_name);
+            normalize_scenes(scenes, editor_ui);
+        }
+
+        let scene = scenes
+            .get_mut(&editor_ui.selected_scene)
+            .expect("scene selection should be normalized");
+
         egui::Window::new("Entities")
             .open(&mut editor_ui.entity_list_open)
             .show(egui_ctx, |ui| {
-                let mut to_remove = None;
+                ui.label(format!("Scene: {}", editor_ui.selected_scene));
 
-                if world.entities.is_empty() {
+                let mut to_remove = Option::<u32>::None;
+                if scene.entities.is_empty() {
                     ui.label("No entities");
                 } else {
-                    for (i, entity) in world.entities.iter().enumerate() {
+                    for (i, entity) in scene.entities.iter().enumerate() {
                         ui.horizontal(|ui| {
                             ui.label(format!("{}.", i));
                             if ui.button(format!("Entity {}", entity)).clicked() {
                                 editor_ui.selected_entity_id = Some(*entity);
                                 editor_ui.inspector_open = true;
                             }
-                            ui.label(world.component_summary(*entity));
+                            ui.label(scene.component_summary(*entity));
                             if ui.button("-").clicked() {
-                                to_remove = Some(i);
+                                to_remove = Some(*entity);
                             }
                         });
                     }
                 }
 
                 if ui.button("+").clicked() {
-                    let entity = world.next_entity;
-                    world.next_entity += 1;
-                    world.entities.push(entity);
+                    scene.create_entity();
                     ui.close_menu();
                 }
 
                 if let Some(i) = to_remove {
-                    world.entities.remove(i);
+                    scene.remove_entity(i);
                 }
             });
 
@@ -119,16 +189,16 @@ pub(crate) fn draw(world: &mut World, editor_ui: &mut EditorUi) {
             .open(&mut editor_ui.inspector_open)
             .show(egui_ctx, |ui| {
                 if let Some(selected_entity_id) = editor_ui.selected_entity_id
-                    && world.entities.contains(&selected_entity_id)
+                    && scene.entities.contains(&selected_entity_id)
                 {
                     egui::CollapsingHeader::new(format!(
                         "Entity {} ({})",
                         selected_entity_id,
-                        world.component_summary(selected_entity_id)
+                        scene.component_summary(selected_entity_id)
                     ))
                     .default_open(true)
                     .show(ui, |ui| {
-                        world.inspect(selected_entity_id, ui);
+                        scene.inspect(selected_entity_id, ui);
                     });
                 } else {
                     ui.label("No entity could be found");

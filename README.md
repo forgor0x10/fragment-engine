@@ -22,14 +22,14 @@ Start directly in playtest mode with:
 cargo run -- --playtest
 ```
 
-Playtest mode loads the world from `project.json` in the current directory. The editor can save and load this file through its project menu.
+Playtest mode loads the selected scene from `project.json` in the current directory. The editor can save and load this scene through its project menu.
 
 ## Editor
 
 Right-click the editor viewport to open the context menu:
 
-- `Project > Save` writes the current "world" to `project.json`.
-- `Project > Load` loads `project.json`.
+- `Project > Save` writes the selected scene to `project.json`.
+- `Project > Load` loads the selected scene from `project.json`.
 - `Project > Playtest` launches a playtest window. You'll probably want to save the project before this.
 - `Tab > Entities` opens the entity list.
 

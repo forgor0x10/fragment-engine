@@ -63,7 +63,7 @@ pub(crate) struct Transform2DSync {
 }
 
 #[derive(Serialize, Deserialize)]
-pub(crate) struct World {
+pub(crate) struct Scene {
     pub(crate) next_entity: u32,
     pub(crate) entities: Vec<u32>,
     pub(crate) script: HashMap<u32, Script>,
@@ -74,7 +74,7 @@ pub(crate) struct World {
     pub(crate) transform_sync: HashMap<u32, Transform2DSync>,
 }
 
-impl World {
+impl Scene {
     pub(crate) fn new() -> Self {
         Self {
             next_entity: 0,
@@ -117,14 +117,32 @@ impl World {
         }
     }
 
+    pub(crate) fn create_entity(&mut self) -> u32 {
+        let entity = self.next_entity;
+        self.next_entity += 1;
+        self.entities.push(entity);
+        entity
+    }
+
+    pub(crate) fn remove_entity(&mut self, entity: u32) {
+        self.entities.retain(|&e| e != entity);
+
+        self.script.remove(&entity);
+        self.transform.remove(&entity);
+        self.visual.remove(&entity);
+        self.rect.remove(&entity);
+        self.line.remove(&entity);
+        self.transform_sync.remove(&entity);
+    }
+
     pub(crate) fn save(&self, path: &str) -> Result<(), Box<dyn std::error::Error>> {
-        let project = serde_json::to_string(self)?;
-        std::fs::write(path, project)?;
+        let scene = serde_json::to_string(self)?;
+        std::fs::write(path, scene)?;
         Ok(())
     }
 
     pub(crate) fn load(path: &str) -> Result<Self, Box<dyn std::error::Error>> {
-        let project = std::fs::read_to_string(path)?;
-        Ok(serde_json::from_str(&project)?)
+        let scene = std::fs::read_to_string(path)?;
+        Ok(serde_json::from_str(&scene)?)
     }
 }
