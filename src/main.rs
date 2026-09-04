@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 use macroquad::prelude as mq;
 
-use components::Scene;
+use components::{Scene, load_world};
 use editor::{EditorUi, draw as draw_editor, normalize_scenes};
 use scripting::{EntityComponents, build_engine, run_entity_script};
 
@@ -43,10 +43,8 @@ async fn main() {
 
     let playtest = is_playtest();
     if playtest {
-        match Scene::load("project.json") {
-            Ok(loaded_scene) => {
-                scenes.insert("main".to_owned(), loaded_scene);
-            }
+        match load_world("project.json") {
+            Ok(loaded_scenes) => scenes = loaded_scenes,
             Err(error) => {
                 eprintln!("Could not load project: {error}");
             }

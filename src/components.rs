@@ -134,15 +134,18 @@ impl Scene {
         self.line.remove(&entity);
         self.transform_sync.remove(&entity);
     }
+}
 
-    pub(crate) fn save(&self, path: &str) -> Result<(), Box<dyn std::error::Error>> {
-        let scene = serde_json::to_string(self)?;
-        std::fs::write(path, scene)?;
-        Ok(())
-    }
+pub(crate) fn save_world(
+    scenes: &HashMap<String, Scene>,
+    path: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let world = serde_json::to_string(scenes)?;
+    std::fs::write(path, world)?;
+    Ok(())
+}
 
-    pub(crate) fn load(path: &str) -> Result<Self, Box<dyn std::error::Error>> {
-        let scene = std::fs::read_to_string(path)?;
-        Ok(serde_json::from_str(&scene)?)
-    }
+pub(crate) fn load_world(path: &str) -> Result<HashMap<String, Scene>, Box<dyn std::error::Error>> {
+    let world = std::fs::read_to_string(path)?;
+    Ok(serde_json::from_str(&world)?)
 }

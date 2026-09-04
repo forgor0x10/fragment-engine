@@ -1,7 +1,7 @@
 use egui_macroquad::egui;
 use std::{collections::HashMap, process::Command};
 
-use crate::components::Scene;
+use crate::components::{Scene, load_world, save_world};
 
 const PROJECT_PATH: &str = "project.json";
 
@@ -63,21 +63,17 @@ pub(crate) fn draw(scenes: &mut HashMap<String, Scene>, editor_ui: &mut EditorUi
                     .context_menu(|ui| {
                         ui.menu_button("Project", |ui| {
                             if ui.button("Load").clicked() {
-                                match Scene::load(PROJECT_PATH) {
-                                    Ok(loaded_scene) => {
-                                        scenes.insert(
-                                            editor_ui.selected_scene.to_owned(),
-                                            loaded_scene,
-                                        );
+                                match load_world(PROJECT_PATH) {
+                                    Ok(loaded_scenes) => {
+                                        *scenes = loaded_scenes;
+                                        editor_ui.selected_entity_id = None;
                                     }
                                     Err(error) => eprintln!("Could not load project: {error}"),
                                 }
                                 ui.close_menu();
                             }
                             if ui.button("Save").clicked() {
-                                if let Some(scene) = scenes.get(&editor_ui.selected_scene)
-                                    && let Err(error) = scene.save(PROJECT_PATH)
-                                {
+                                if let Err(error) = save_world(scenes, PROJECT_PATH) {
                                     eprintln!("Could not save project: {error}");
                                 }
                                 ui.close_menu();
